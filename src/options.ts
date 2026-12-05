@@ -10,7 +10,6 @@ window["CB"] = Config;
 
 import KeybindComponent from "./options/KeybindComponent";
 import { showDonationLink } from "./utils/configUtils";
-import { localizeHtmlPage } from "../maze-utils/src/setup";
 import { StorageChangesObject } from "../maze-utils/src/config";
 import { getHash } from "../maze-utils/src/hash";
 import { isFirefoxOrSafari, waitFor } from "../maze-utils/src";
@@ -18,16 +17,22 @@ import { sendRequestToServer } from "./utils/requests";
 import { logError } from "./utils/logger";
 import ChannelOverrides from "./options/ChannelOverrides";
 import { getLicenseKey, isActivated } from "./license/license";
+import { localizeHtmlPageWithFormatting } from "./titles/titleFormatter";
+import CasualChoice from "./options/CasualChoice";
+import { logRequest } from "../maze-utils/src/background-request-proxy";
 let embed = false;
 
 window.addEventListener('DOMContentLoaded', () => void init());
 
 async function init() {
-    localizeHtmlPage();
-
     // selected tab
     if (location.hash != "") {
-        const substr = location.hash.slice(1);
+        let substr = location.hash.slice(1);
+        if (substr === "newProfile") {
+            // Also count as channel overrides tab
+            substr = "channel-allowlist";
+        }
+
         let menuItem = document.querySelector(`[data-for='${substr}']`);
         if (menuItem == null)
             menuItem = document.querySelector(`[data-for='behavior']`);
@@ -53,7 +58,8 @@ async function init() {
         Config.configSyncListeners.push(optionsConfigUpdateListener);
     }
 
-    await waitFor(() => Config.isReady());
+    await waitFor(() => Config.isReady(), 1000, 1);
+    await localizeHtmlPageWithFormatting();
 
     if (!isActivated()) {
         chrome.runtime.sendMessage({ message: "openPayment" }, () => window.close());
@@ -84,7 +90,7 @@ async function init() {
                 sharingText!.classList.toggle("hidden");
             });
         }
-    }).catch(console.error);
+    }).catch(logError);
     
     // Set all of the toggle options to the correct option
     const optionsContainer = document.getElementById("options")!;
@@ -97,9 +103,17 @@ async function init() {
         if (dependentOn)
             isDependentOnReversed = dependentOn.getAttribute("data-toggle-type") === "reverse" || optionsElements[i].getAttribute("data-dependent-on-inverted") === "true";
 
-        if (await shouldHideOption(optionsElements[i]) || (dependentOn && (isDependentOnReversed ? Config.config![dependentOnName] : !Config.config![dependentOnName]))) {
+        const dependOnSelectorName = optionsElements[i].getAttribute("data-dependent-on-selector");
+        const dependOnSelectorValue = optionsElements[i].getAttribute("data-dependent-on-selector-value");
+        const dependOnSelectorValue2 = optionsElements[i].getAttribute("data-dependent-on-selector-value-2");
+
+        if (await shouldHideOption(optionsElements[i]) 
+                || (dependentOn && (isDependentOnReversed ? Config.config![dependentOnName] : !Config.config![dependentOnName]))
+                || (dependOnSelectorName && dependOnSelectorValue 
+                        && String(Config.config![dependOnSelectorName]) !== dependOnSelectorValue
+                        && (!dependOnSelectorValue2 || String(Config.config![dependOnSelectorName]) !== dependOnSelectorValue2))) {
             optionsElements[i].classList.add("hidden", "hiding");
-            if (!dependentOn)
+            if (!dependentOn && !dependOnSelectorName)
                 continue;
         }
 
@@ -230,10 +244,10 @@ async function init() {
 
                 if (option == "*")  {
                     const downloadButton = optionsElements[i].querySelector(".download-button")!;
-                    downloadButton.addEventListener("click", downloadConfig);
+                    downloadButton.addEventListener("click", () => downloadConfig(optionsElements[i]));
 
                     const uploadButton = optionsElements[i].querySelector(".upload-button")!;
-                    uploadButton.addEventListener("change", (e) => uploadConfig(e));
+                    uploadButton.addEventListener("change", (e) => uploadConfig(e, optionsElements[i] as HTMLElement));
                 }
 
                 const privateTextChangeOption = optionsElements[i].getAttribute("data-sync");
@@ -259,7 +273,7 @@ async function init() {
                             break;
                         case "resetToDefault":
                             Config.resetToDefault();
-                            window.location.reload();
+                            setTimeout(() => window.location.reload(), 200);
                             break;
                     }
                 });
@@ -296,16 +310,35 @@ async function init() {
                 const selectorElement = optionsElements[i].querySelector(".selector-element") as HTMLSelectElement;
                 selectorElement.value = configValue;
 
-                selectorElement.addEventListener("change", () => {
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                selectorElement.addEventListener("change", async () => {
                     let value: string | number = selectorElement.value;
                     if (!isNaN(Number(value))) value = Number(value);
 
                     Config.config![option] = value;
+
+                    // If other options depend on this, hide/show them
+                    const dependents = optionsContainer.querySelectorAll(`[data-dependent-on-selector='${option}']`);
+                    for (let j = 0; j < dependents.length; j++) {
+                        const dependOnValue = dependents[j].getAttribute("data-dependent-on-selector-value");
+                        const dependOnValue2 = dependents[j].getAttribute("data-dependent-on-selector-value-2");
+                        if (!await shouldHideOption(dependents[j])
+                                && (String(value) === dependOnValue || (dependOnValue2 && String(value) === dependOnValue2))) {
+                            dependents[j].classList.remove("hidden");
+                            setTimeout(() => dependents[j].classList.remove("hiding"), 1);
+                        } else {
+                            dependents[j].classList.add("hiding");
+                            setTimeout(() => dependents[j].classList.add("hidden"), 400);
+                        }
+                    }
                 });
                 break;
             }
             case "react-ChannelOverridesComponent":
                 new ChannelOverrides(optionsElements[i]);
+                break;
+            case "react-CasualChoiceComponent":
+                new CasualChoice(optionsElements[i]);
                 break;
         }
     }
@@ -504,6 +537,7 @@ function activatePrivateTextChange(element: HTMLElement) {
 
     const textBox = <HTMLInputElement> element.querySelector(".option-text-box");
     const option = element.getAttribute("data-sync")!;
+    const optionType = element.getAttribute("data-sync-type")!;
 
     // See if anything extra must be done
     switch (option) {
@@ -516,7 +550,11 @@ function activatePrivateTextChange(element: HTMLElement) {
     // See if anything extra must be done
     switch (option) {
         case "*": {
-            result = JSON.stringify(Config.cachedSyncConfig);
+            if (optionType === "local") {
+                result = JSON.stringify(Config.cachedLocalStorage);
+            } else {
+                result = JSON.stringify(Config.cachedSyncConfig);
+            }
             break;
         }
     }
@@ -536,6 +574,9 @@ function activatePrivateTextChange(element: HTMLElement) {
                     publicUserID: getHash(Config.config![option]!),
                     values: ["warnings", "banned"]
                 }).then((result) => {
+                    if (!result.ok) {
+                        logRequest(result, "CB", "new user's info");
+                    }
                     const userInfo = JSON.parse(result.responseText);
                     if (userInfo.warnings > 0 || userInfo.banned) {
                         setButton!.classList.add("hidden");
@@ -559,6 +600,7 @@ function activatePrivateTextChange(element: HTMLElement) {
  */
 async function setTextOption(option: string, element: HTMLElement, value: string, callbackOnError?: () => void) {
     const confirmMessage = element.getAttribute("data-confirm-message");
+    const optionType = element.getAttribute("data-sync-type");
 
     if (confirmMessage === null || confirm(chrome.i18n.getMessage(confirmMessage))) {
 
@@ -577,18 +619,21 @@ async function setTextOption(option: string, element: HTMLElement, value: string
                             continue;
                         }
 
-                        Config.config![key] = newConfig[key];
+                        if (optionType === "local") {
+                            Config.local![key] = newConfig[key];
+                        } else {
+                            Config.config![key] = newConfig[key];
+                        }
                     }
 
-                    if (newConfig.supportInvidious) {
+                    if (optionType !== "local" && newConfig.supportInvidious) {
                         const checkbox = <HTMLInputElement> document.querySelector("#support-invidious > div > label > input");
 
                         checkbox.checked = true;
                         await invidiousOnClick(checkbox, "supportInvidious");
                     }
 
-                    window.location.reload();
-
+                    setTimeout(() => window.location.reload(), 200);
                 } catch (e) {
                     alert(chrome.i18n.getMessage("incorrectlyFormattedOptions"));
                 }
@@ -609,25 +654,27 @@ async function setTextOption(option: string, element: HTMLElement, value: string
     }
 }
 
-function downloadConfig() {
+function downloadConfig(element: Element) {
+    const optionType = element.getAttribute("data-sync-type");
+
     const file = document.createElement("a");
-    const jsonData = JSON.parse(JSON.stringify(Config.cachedSyncConfig));
+    const jsonData = JSON.parse(JSON.stringify(optionType === "local" ? Config.cachedLocalStorage : Config.cachedSyncConfig));
     const dateTimeString = new Date().toJSON().replace("T", "_").replace(/:/g, ".").replace(/.\d+Z/g, "")
     file.setAttribute("href", `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(jsonData))}`);
-    file.setAttribute("download", `DeArrowConfig_${dateTimeString}.json`);
+    file.setAttribute("download", `DeArrow${optionType === "local" ? "OtherData" : "Config"}_${dateTimeString}.json`);
     document.body.append(file);
     file.click();
     file.remove();
 }
 
-function uploadConfig(e) {
-    if (e.target.files.length == 1) {
-        const file = e.target.files[0];
+function uploadConfig(e: Event, element: HTMLElement) {
+    const target = e.target as HTMLInputElement;
+    if (target.files?.length == 1) {
+        const file = target.files[0];
         const reader = new FileReader();
-        const element = document.querySelector("[data-sync='*']") as HTMLElement;
         reader.onload = function(ev) {
             void setTextOption("*", element, ev.target!.result as string, () => {
-                e.target.value = null;
+                target.value = "";
             });
         };
         reader.readAsText(file);

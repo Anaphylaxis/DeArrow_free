@@ -1,6 +1,5 @@
 import * as React from "react";
-import { sendRequestToServer } from "../utils/requests";
-import { askBackgroundToRegisterNeededContentScripts, askBackgroundToSetupAlarms, freeTrialActive, isFreeAccessRequestActive } from "../license/license";
+import { askBackgroundToRegisterNeededContentScripts, askBackgroundToSetupAlarms, freeTrialActive, isFreeAccessRequestActive, shouldAllowLicenseKey } from "../license/license";
 import Config from "../config/config";
 import { objectToURI } from "../../maze-utils/src";
 import { waitFor } from "../../maze-utils/src";
@@ -9,8 +8,10 @@ const websiteDomain = "https://dearrow.ajay.app"
 
 interface PaymentComponentChoices {
     freeTrial?: boolean;
+    freeTrialDuration? : number;
     licenseKey?: string;
     freeAccess?: boolean;
+    freeInstantAccess?: boolean;
     freeAccessWaitingPeriod? : number;
 }
 
@@ -23,7 +24,7 @@ let openedTab = false;
 waitFor(() => Config.isReady()).then(() => {
     if (Config.config!.activated && !openedTab) {
         openedTab = true;
-        chrome.runtime.sendMessage({ "message": "openHelp" }, () => window.close());
+        window.location.replace(chrome.runtime.getURL("/help.html"));
     }
 });
 
@@ -33,7 +34,7 @@ Config.configSyncListeners.push((changes) => {
         Config.config!.activated = true;
         openedTab = true;
 
-        chrome.runtime.sendMessage({ "message": "openHelp" }, () => window.close());
+        window.location.replace(chrome.runtime.getURL("/help.html"));
     }
 });
 
@@ -45,14 +46,14 @@ export const PaymentComponent = () => {
     const [redeemEnabled, setRedeemEnabled] = React.useState(false);
 
     const iframeSource = React.useRef(`${websiteDomain}/payment#${objectToURI("", {
-        hideFreeTrial: Config.config!.freeTrialStart !== null || Config.config!.freeTrialEnded,
+        freeTrialActive: freeTrialActive(),
         hideRequestFreeAccessButton: Config.config!.freeAccessRequestStart !== null,
         hideRedeem: true
     }, false)}`);
 
     const applyChoices = async (choices: PaymentComponentChoices) => {
-        if (Config.config!.freeTrialStart) {
-            // Can't have two trials
+        if (Config.config!.freeTrialStart && !Config.config!.freeTrialEnded) {
+            // Can't have two trials at once
             choices.freeTrial = false;
         }
 
@@ -64,10 +65,15 @@ export const PaymentComponent = () => {
         }
 
         if (choices.freeAccess) {
-            Config.config!.freeAccessRequestStart = Date.now();
-
-            if (choices.freeAccessWaitingPeriod) {
-                Config.config!.freeAccessWaitingPeriod = choices.freeAccessWaitingPeriod;
+            if (choices.freeInstantAccess) {
+                Config.config!.activated = true;
+                Config.config!.freeActivation = true;
+            } else {
+                Config.config!.freeAccessRequestStart = Date.now();
+    
+                if (choices.freeAccessWaitingPeriod) {
+                    Config.config!.freeAccessWaitingPeriod = choices.freeAccessWaitingPeriod;
+                }
             }
         }
 
@@ -79,12 +85,17 @@ export const PaymentComponent = () => {
             } else if (choices.freeTrial) {
                 setPaymentResult(PaymentResultMessageType.FreeTrial)
                 Config.config!.freeTrialStart = Date.now();
+                Config.config!.freeTrialEnded = false;
+
+                if (choices.freeTrialDuration) {
+                    Config.config!.freeTrialDuration = choices.freeTrialDuration;
+                }
             }
 
             window.scrollTo(0, 0);
         }
 
-        if (validLicenseKey || choices.freeTrial) {
+        if (validLicenseKey || choices.freeTrial || Config.config!.activated) {
             await askBackgroundToRegisterNeededContentScripts(true);
         } else if (choices.freeAccess) {
             setTimeout(() => void askBackgroundToSetupAlarms(), 2000);
@@ -92,7 +103,7 @@ export const PaymentComponent = () => {
 
         if (validLicenseKey && !openedTab) {
             openedTab = true;
-            chrome.runtime.sendMessage({ "message": "openHelp" }, () => window.close());
+            setTimeout(() => chrome.runtime.sendMessage({ "message": "openHelp" }, () => window.close()), 200);
         }
     }
 
@@ -134,6 +145,13 @@ export const PaymentComponent = () => {
                             placeholder="Enter license key"
                             onChange={(e) => {
                                 setRedeemEnabled(e.target.value.length > 0);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key != "Enter") return;
+                                if (!redeemEnabled) return;
+                                applyChoices({
+                                    licenseKey: (document.getElementById("redeemCodeInput") as HTMLInputElement).value
+                                })
                             }}/>
 
                         <a
@@ -235,20 +253,3 @@ export const PaymentComponent = () => {
         </>
     );
 };
-
-async function shouldAllowLicenseKey(licenseKey: string): Promise<boolean> {
-    try {
-        const result = await sendRequestToServer("GET", `/api/verifyToken`, {
-            licenseKey: licenseKey
-        });
-
-        if (result.status === 200) {
-            const json = JSON.parse(result.responseText);
-            return json.allowed;
-        } else {
-            return true;
-        }
-    } catch (e) { } // eslint-disable-line no-empty
-
-    return true;
-}

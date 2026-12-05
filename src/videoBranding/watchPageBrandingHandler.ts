@@ -11,8 +11,17 @@ enum CheckType {
 let autoplayObserver: MutationObserver | null = null;
 let autoplayObserverElement: HTMLElement | null = null;
 
-let endRecommendationsObserver: MutationObserver | null = null;
-let endRecommendationsObserverElement: HTMLElement | null = null;
+const endRecommendationsObserver: Record<string, {
+        observer: MutationObserver;
+        element: HTMLElement;
+} | null> = {};
+
+// Other endrecommendations format
+let endscreenAutonavObserver: MutationObserver | null = null;
+let endscreenAutonavObserverElement: HTMLElement | null = null;
+let endscreenAutonavSuggestionObserver: MutationObserver | null = null;
+let endscreenAutonavSuggestionObserverElement: HTMLElement | null = null;
+const endRecommendationsCardSelector = ".ytp-videowall-still, .ytp-modern-videowall-still";
 
 let waiting = false;
 let mutationObserver: MutationObserver | null = null;
@@ -34,7 +43,9 @@ export async function replaceVideoPlayerSuggestionsBranding(): Promise<void> {
 
         const endcardSelector = ".ytp-ce-element";
         const autoplaySelector = ".ytp-autonav-endscreen-countdown-overlay";
-        const endRecommendationsSelector = ".html5-endscreen";
+        const endRecommendationsSelectorModern = ".ytp-fullscreen-grid";
+        const endRecommendationsSelectorOld = ".html5-endscreen:not(.autonav-endscreen)";
+        const autonavSelector = ".html5-endscreen.autonav-endscreen";
 
         // Setup initial listeners
         {
@@ -50,12 +61,33 @@ export async function replaceVideoPlayerSuggestionsBranding(): Promise<void> {
                 setupAutoplayObserver(initialAutoplayElement);
             }
 
-            const initialEndRecommendationsElement = refNode.querySelector(endRecommendationsSelector) as HTMLElement;
-            if (initialEndRecommendationsElement) {
-                setupRecommendationsObserver(initialEndRecommendationsElement);
+            const initialEndRecommendations = [{
+                type: "modern",
+                element: refNode.querySelector(endRecommendationsSelectorModern) as HTMLElement
+            }, {
+                type: "old",
+                element: refNode.querySelector(endRecommendationsSelectorOld) as HTMLElement
+            }];
+            for (const initialEndRecommendation of initialEndRecommendations) {
+                if (initialEndRecommendation.element) {
+                    setupRecommendationsObserver(initialEndRecommendation.type, initialEndRecommendation.element);
+    
+                    if (initialEndRecommendation.type === "modern") {
+                        const elements = initialEndRecommendation.element.querySelectorAll(endRecommendationsCardSelector);
+                        for (const element of elements) {
+                            setupVideoBrandReplacement(element as HTMLElement, BrandingLocation.EndRecommendations);
+                        }
+                    }
+                }
             }
-        }
 
+            const initialAutonavElement = refNode.querySelector(autonavSelector) as HTMLElement;
+            if (initialAutonavElement) {
+                setupAutonavObserver(initialAutonavElement);
+                setupAutonavSuggestionsObserver(initialAutonavElement);
+            }
+
+        }
 
         observerElement = refNode as HTMLElement;
         mutationObserver = new MutationObserver((mutations) => {
@@ -72,8 +104,13 @@ export async function replaceVideoPlayerSuggestionsBranding(): Promise<void> {
                         if (node instanceof HTMLElement) {
                             if (node.matches(autoplaySelector)) {
                                 setupAutoplayObserver(node);
-                            } else if (node.matches(endRecommendationsSelector)) {
-                                setupRecommendationsObserver(node);
+                            } else if (node.matches(endRecommendationsSelectorOld)) {
+                                setupRecommendationsObserver("old", node);
+                            } else if (node.matches(endRecommendationsSelectorModern)) {
+                                setupRecommendationsObserver("modern", node);
+                            }  else if (node.matches(autonavSelector)) {
+                                setupAutonavSuggestionsObserver(node);
+                                setupAutonavObserver(node);
                             }
                         }
                     }
@@ -177,17 +214,53 @@ export function setupAutoplayObserver(element: HTMLElement): void {
     }
 }
 
-export function setupRecommendationsObserver(element: HTMLElement): void {
-    const refNode = element.querySelector(".ytp-endscreen-content") as HTMLElement;
+export function setupRecommendationsObserver(type: string, element: HTMLElement): void {
+    const refNode = element.querySelector(".ytp-endscreen-content, .ytp-fullscreen-grid-stills-container") as HTMLElement;
 
-    if (!endRecommendationsObserver || endRecommendationsObserverElement !== element && refNode) {
-        if (endRecommendationsObserver) endRecommendationsObserver.disconnect();
+    if (!endRecommendationsObserver[type] || endRecommendationsObserver[type]!.element !== element && refNode) {
+        if (endRecommendationsObserver[type]?.observer) endRecommendationsObserver[type]!.observer.disconnect();
 
-        endRecommendationsObserverElement = element as HTMLElement;
-        endRecommendationsObserver = new MutationObserver((mutations) => observe(mutations,
-            ".ytp-videowall-still", BrandingLocation.EndRecommendations, CheckType.AddedNodes));
+        endRecommendationsObserver[type] = {
+            element,
+            observer: new MutationObserver((mutations) => observe(mutations,
+                endRecommendationsCardSelector, BrandingLocation.EndRecommendations, CheckType.AddedNodes))
+        };
 
-        endRecommendationsObserver.observe(refNode, {
+        endRecommendationsObserver[type]!.observer.observe(refNode, {
+            childList: true
+        });
+    }
+}
+
+export function setupAutonavObserver(element: HTMLElement): void {
+    const refNode = element.querySelector(".ytp-autonav-endscreen-upnext-container") as HTMLElement;
+    if (!endscreenAutonavObserver || endscreenAutonavObserverElement !== element && refNode) {
+        if (endscreenAutonavObserver) endscreenAutonavObserver.disconnect();
+
+        endscreenAutonavObserverElement = element as HTMLElement;
+        endscreenAutonavObserver = new MutationObserver((mutations) => observe(mutations,
+            ".ytp-autonav-endscreen-upnext-title:not(.cbCustomTitle)", BrandingLocation.EndAutonav,
+            CheckType.Target, ".ytp-autonav-endscreen-link-container"));
+
+        // Sometimes it is one level deep due to the div added to make the show original button work
+        endscreenAutonavObserver.observe(refNode, {
+            childList: true,
+            subtree: true 
+        });
+    }
+}
+
+export function setupAutonavSuggestionsObserver(element: HTMLElement): void {
+    const refNode = element.querySelector(".ytp-suggestions-container") as HTMLElement;
+
+    if (!endscreenAutonavSuggestionObserver || endscreenAutonavSuggestionObserverElement !== element && refNode) {
+        if (endscreenAutonavSuggestionObserver) endscreenAutonavSuggestionObserver.disconnect();
+
+        endscreenAutonavSuggestionObserverElement = element as HTMLElement;
+        endscreenAutonavSuggestionObserver = new MutationObserver((mutations) => observe(mutations,
+            ".ytp-autonav-suggestion-card", BrandingLocation.EndAutonav, CheckType.AddedNodes));
+
+        endscreenAutonavSuggestionObserver.observe(refNode, {
             childList: true
         });
     }
@@ -223,7 +296,8 @@ function setupVideoBrandReplacement(element: HTMLElement, brandingLocation: Bran
     replaceVideoCardBranding(element, brandingLocation).catch(logError);
 
     if (brandingLocation === BrandingLocation.EndRecommendations
-            || brandingLocation === BrandingLocation.EmbedSuggestions) {
+            || brandingLocation === BrandingLocation.EmbedSuggestions
+            || brandingLocation === BrandingLocation.EndAutonav) {
         if (element && !handledElements.has(element)) {
             handledElements.add(element);
             const observer = new MutationObserver((mutations) => {
@@ -305,9 +379,14 @@ function watchForMobileAutoplay() {
 export function setupWatchPageBrandingCleanup() {
     addCleanupListener(() => {
         autoplayObserver?.disconnect?.();
-        endRecommendationsObserver?.disconnect?.();
         mobileControlsObserver?.disconnect?.();
         mobileAutoplayObserver?.disconnect?.();
         mutationObserver?.disconnect?.();
+        endscreenAutonavObserver?.disconnect?.();
+        endscreenAutonavSuggestionObserver?.disconnect?.();
+
+        for (const key in endRecommendationsObserver) {
+            endRecommendationsObserver[key]?.observer?.disconnect?.();
+        }
     });
 }

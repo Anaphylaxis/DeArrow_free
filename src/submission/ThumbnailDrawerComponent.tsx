@@ -9,7 +9,10 @@ export interface ThumbnailDrawerComponentProps {
     videoId: VideoID;
     existingSubmissions: RenderedThumbnailSubmission[];
     selectedThumbnailIndex: number;
+    upvotedThumbnailIndex: number;
     onSelect: (submission: ThumbnailSubmission, index: number) => void;
+    onUpvote: (index: number) => void;
+    actAsVip: boolean;
 }
 
 interface NoTimeRenderedThumbnailSubmission {
@@ -21,7 +24,10 @@ interface TimeRenderedThumbnailSubmission {
     type: ThumbnailType.SpecifiedTime;
 }
 
-export type RenderedThumbnailSubmission = (NoTimeRenderedThumbnailSubmission | TimeRenderedThumbnailSubmission);
+export type RenderedThumbnailSubmission = (NoTimeRenderedThumbnailSubmission | TimeRenderedThumbnailSubmission) & {
+    votable: boolean;
+    locked: boolean;
+};
 
 export const ThumbnailDrawerComponent = (props: ThumbnailDrawerComponentProps) => {
     return (
@@ -43,12 +49,19 @@ function getThumbnails(props: ThumbnailDrawerComponentProps,
             <ThumbnailSelectionComponent
                 video={props.video}
                 selected={selectedThumbnail === i}
+                upvoted={props.upvotedThumbnailIndex === i}
                 onClick={(submission) => {
                     props.onSelect(submission, i);
+                }}
+                onUpvote={() => {
+                    props.onUpvote(i);
                 }}
                 type={props.existingSubmissions[i].type}
                 videoID={props.videoId}
                 time={time}
+                votable={props.existingSubmissions[i].votable}
+                locked={props.existingSubmissions[i].locked}
+                actAsVip={props.actAsVip}
                 key={time ? `T${time}` : `I${i}`}
             ></ThumbnailSelectionComponent>
         );

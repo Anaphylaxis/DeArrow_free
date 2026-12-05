@@ -1,5 +1,7 @@
 import { sendRequestToServer } from "../utils/requests";
 import Config from "../config/config";
+import { FetchResponse } from "../../maze-utils/src/background-request-proxy";
+import { logError } from "../utils/logger";
 
 export function isActivated() {
     return Config.config!.activated 
@@ -11,9 +13,8 @@ export function freeTrialActive() {
     return timeLeft !== null && timeLeft > 0 && !Config.config!.freeTrialEnded;
 }
 
-const freeTrialDuration = 1000 * 60 * 60;
 export function getFreeTrialTimeLeft() {
-    return Config.config!.freeTrialStart !== null ? freeTrialDuration - (Date.now() - Config.config!.freeTrialStart) : null;
+    return Config.config!.freeTrialStart !== null ? Config.config!.freeTrialDuration - (Date.now() - Config.config!.freeTrialStart) : null;
 }
 
 export function isFreeAccessRequestActive() {
@@ -39,9 +40,15 @@ export async function getLicenseKey(): Promise<string | null> {
 }
 
 async function generateLicenseKey(type: "free") {
-    const result = await sendRequestToServer("GET", `/api/generateToken/${type}`, {
-        key: Date.now()
-    });
+    let result: FetchResponse
+    try {
+        result = await sendRequestToServer("GET", `/api/generateToken/${type}`, {
+            key: Date.now()
+        });
+    } catch (e) {
+        logError("Caught an error while requesting to generate a license key", e);
+        return null;
+    }
 
     if (result.status === 200) {
         const json = JSON.parse(result.responseText);
@@ -56,6 +63,7 @@ export interface CustomContentScript {
     id: string;
     runAt: "document_start" | "document_end" | "document_idle";
     matches: string[];
+    excludeMatches?: string[];
     allFrames: boolean;
     js?: string[];
     css?: string[];
@@ -71,6 +79,10 @@ export function getContentScripts(activated?: boolean): CustomContentScript[] {
             matches: [
                 "https://*.youtube.com/*",
                 "https://www.youtube-nocookie.com/embed/*"
+            ],
+            excludeMatches: [
+                "https://studio.youtube.com/*",
+                "https://accounts.youtube.com/*"
             ],
             allFrames: true,
             js: [
@@ -88,6 +100,10 @@ export function getContentScripts(activated?: boolean): CustomContentScript[] {
             matches: [
                 "https://*.youtube.com/*",
                 "https://www.youtube-nocookie.com/embed/*"
+            ],
+            excludeMatches: [
+                "https://studio.youtube.com/*",
+                "https://accounts.youtube.com/*"
             ],
             allFrames: true,
             js: [
@@ -108,4 +124,21 @@ export function askBackgroundToSetupAlarms(): Promise<void> {
     return new Promise((resolve) => chrome.runtime.sendMessage({
         message: "setupAlarms",
     }, resolve));
+}
+
+export async function shouldAllowLicenseKey(licenseKey: string): Promise<boolean> {
+    try {
+        const result = await sendRequestToServer("GET", `/api/verifyToken`, {
+            licenseKey: licenseKey
+        });
+
+        if (result.status === 200) {
+            const json = JSON.parse(result.responseText);
+            return json.allowed;
+        } else {
+            return true;
+        }
+    } catch (e) { } // eslint-disable-line no-empty
+
+    return true;
 }

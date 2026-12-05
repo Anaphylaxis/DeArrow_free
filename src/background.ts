@@ -92,6 +92,7 @@ waitFor(() => Config.isReady()).then(() => {
                 if (!Config.config!.userID) {
                     const newUserID = generateUserID();
                     Config.config!.userID = newUserID;
+                    Config.config!.showInfoAboutCasualMode = false;
                 }
 
                 Config.config!.showInfoAboutRandomThumbnails = true;
@@ -124,7 +125,7 @@ async function isPaywallEnabled(): Promise<boolean> {
             return json.enabled;
         }
     } catch (e) {
-        logError(e);
+        logError("Caught error while checking feature flags", e);
     }
 
     return false;
@@ -248,6 +249,7 @@ async function registerNeededContentScripts(activated?: boolean, forceUpdate?: b
                     runAt: script.runAt,
                     matches: script.matches,
                     allFrames: script.allFrames,
+                    excludeMatches: script.excludeMatches,
                     js: script.js,
                     css: script.css,
                     persistAcrossSessions: true,
@@ -281,6 +283,7 @@ async function registerNeededContentScripts(activated?: boolean, forceUpdate?: b
                     script: await browser.contentScripts.register({
                         runAt: script.runAt,
                         matches: script.matches,
+                        excludeMatches: script.excludeMatches,
                         allFrames: script.allFrames,
                         js: script.js?.map?.(js => ({ file: js })),
                         css: script.css?.map?.(css => ({ file: css })),

@@ -100,6 +100,7 @@ module.exports = env => {
             help: path.join(__dirname, srcDir + 'help/help.tsx'),
             payment: path.join(__dirname, srcDir + 'help/payment.tsx'),
             unactivatedWarning: path.join(__dirname, srcDir + 'unactivatedWarning.ts'),
+            paymentInject: path.join(__dirname, srcDir + 'paymentInject.ts'),
         },
         output: {
             path: path.join(__dirname, '../dist/js'),
@@ -221,7 +222,8 @@ module.exports = env => {
             new BuildManifest({
                 browser: env.browser,
                 pretty: env.mode === "production",
-                stream: env.stream
+                stream: env.stream,
+                autoupdate: env.autoupdate,
             })
         ]
     };

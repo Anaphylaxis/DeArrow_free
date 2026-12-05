@@ -2,6 +2,9 @@
     --cb-selected-thumbnail-border: 0.15em;
     --cb-thumbnail-padding: 0.3em;
     --skip-notice-margin: 5px;
+
+    --cb-forground-button-color: #0e79cac2;
+    --cb-foreground-button-disabled-color: #0e78ca63;
 }
 
 .cbCustomThumbnailCanvas.ytd-img-shadow:not(.ytp-autonav-endscreen-upnext-thumbnail, .ytp-videowall-still-image) {
@@ -15,6 +18,48 @@
 
 .cbCustomThumbnailCanvas {
     object-fit: cover;
+}
+
+.shortsLockupViewModelHostThumbnailContainer .cbCustomThumbnailCanvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+}
+
+/* Livestream avatar cover images */
+.cbCustomThumbnailCanvas.cbLiveCover {
+    display: flex !important;
+}
+.cbCustomThumbnailCanvas.cbLiveCover::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+
+    filter: blur(50px);
+    margin: -50px;
+
+    background-color: black;
+    background-image: var(--cbThumbBackground);
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: center;
+}
+/* Livestream cover inner image */
+.cbLiveCover img {
+    height: 50%;
+
+    object-fit: cover;
+
+    position: relative;
+    border-radius: 100%;
+    top: 0;
+    left: 0;
+    margin: auto;
 }
 
 /* Used to fix tooltips having the wrong offset since image is still displayed when YouTube calculates it's offset */
@@ -43,12 +88,24 @@
 }
 
 .cbThumbnail.cbThumbnailSelected {
-    border-color: var(--yt-spec-text-primary);
+    border-color: var(--cb-main-text-color);
 }
 
 .cbBrandingPreview .cbThumbnail {
     margin-bottom: 0;
     padding-bottom: 0;
+}
+
+.cbThumbnail .cbVoteButtons {
+    display: flex;
+    justify-content: center;
+
+    margin-top: 4px;
+}
+
+.cbThumbnail .cbVoteButtons .cbButton {
+    margin-left: 5px;
+    margin-right: 5px;
 }
 
 /* For miniplayer */
@@ -124,9 +181,16 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 }
 
 .submissionMenuInner .sbYourWorkBox {
-    --sb-main-fg-color: var(--yt-spec-text-primary);
-    --sb-grey-fg-color: var(--yt-spec-text-primary);
+    --sb-main-fg-color: var(--cb-main-text-color);
+    --sb-grey-fg-color: var(--cb-main-text-color);
     --sb-grey-bg-color: #64646470;
+}
+
+.casualVoteMenuInner {
+    padding: 10px;
+
+    --cb-forground-button-color: #1a6c30;
+    --cb-foreground-button-disabled-color: #00380f;
 }
 
 .cbThumbnailImg {
@@ -156,7 +220,7 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 }
 
 .cbTitleSelected {
-    border-color: var(--yt-spec-text-primary);
+    border-color: var(--cb-main-text-color);
 }
 
 .cbTitleTextHint {
@@ -168,11 +232,54 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     justify-content: center;
     text-align: center;
 
-    padding-top: 0;
+    padding: 0;
     margin-top: 0;
-    font-weight: 600;
-    font-family: "YouTube Sans", "Roboto", sans-serif;
     font-size: 2rem;
+
+    border: none;
+    width: 100%;
+    line-height: normal;
+}
+
+/* Vorapis v3 compatibility */
+#watch7-headline .cbTitlePreview {
+    font-size: 20px;
+}
+#watch7-headline::before, #watch7-headline::after {
+    display: none;
+}
+
+.cbTitlePreview:not(.cbSubmissionChecklist .cbTitlePreview) {
+    transform: rotate(180deg);
+}
+
+.cbTitlePreviewBox {
+    border: rgb(152, 152, 152) 1.2px solid;
+    border-radius: 5px;
+    font-family: "YouTube Sans", "Roboto", sans-serif;
+    font-weight: 600;
+
+    margin-top: 0;
+    margin: var(--cb-thumbnail-padding);
+
+    transform: rotate(180deg);
+}
+
+.cbTitlePreviewTypeName {
+    color: var(--cb-main-text-color);
+
+    padding-left: 0.26em;
+    padding-right: 0.26em;
+    margin-left: 10px;
+    margin-right: auto;
+
+    transform: rotate(180deg);
+}
+
+.cbBrandingPreview .cbTitle {
+    cursor: text !important;
+
+    padding-top: 3px;
 }
 
 .cbHiddenTextBox {
@@ -180,26 +287,31 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 }
 
 /* Other position for submission menu */
-#title #cbSubmitMenu {
+#title #cbSubmitMenu, #watch7-headline #cbSubmitMenu {
     position: absolute;
     margin-top: 3em;
 	background-color: rgba(28, 28, 28, 0.9);
-    --yt-spec-text-primary: white;
+    backdrop-filter: blur(10px);
+    --cb-main-text-color: white !important;
 
-    width: var(--ytd-watch-flexy-sidebar-width);
+    width: var(--ytd-watch-flexy-sidebar-width, 400px);
     margin-left: auto;
     right: 0;
+
+    /* Undo bolding */
+    font-weight: normal;
 }
 
 #cbSubmitMenu {
     z-index: 10000;
     font-size: 12px;
-    color: var(--yt-spec-text-primary);
-    fill: var(--yt-spec-text-primary);
+    color: var(--cb-main-text-color);
+    fill: var(--cb-main-text-color);
 
     width: 100%;
     border-radius: 5px;
     line-height: normal;
+    cursor: default;
 }
 
 .submissionMenuInner {
@@ -217,6 +329,10 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     margin-right: 10px;
 
     cursor: pointer;
+}
+
+.cbButton path {
+    transition: fill 0.5s;
 }
 
 .cbButton img {
@@ -237,7 +353,11 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     vertical-align: middle;
 }
 
-.cbTitle:not(.cbTitleSelected) {
+.cbTitle {
+    position: relative;
+}
+
+.cbTitle:not(.cbTitleSelected, .cbTitlePreview) {
     cursor: pointer !important;
 }
 
@@ -249,13 +369,28 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     height: 0.7em;
 }
 
-.cbBrandingPreview .cbTitle {
-    cursor: default !important;
+.cbTitle .cbVoteButtons {
+    width: max-content;
+    margin-left: auto;
+    display: flex;
+}
+
+.cbTitle .cbVoteButtons .cbButton {
+    margin-left: 5px;
+    margin-right: 5px;
+
+    height: 16px;
+}
+
+.cbVipToggles {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
 }
 
 .cbNoticeButton:disabled {
     cursor: default;
-    background-color: #0e78ca63 !important;
+    background-color: var(--cb-foreground-button-disabled-color) !important;
 }
 
 .cbNoticeButton {
@@ -263,7 +398,7 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 	font-size: 1.3em;
     padding: 10px 20px;
     border-radius: 30px;
-    background-color: #0e79cac2;
+    background-color: var(--cb-forground-button-color);
     color: white;
     border: none;
     text-decoration: none;
@@ -273,9 +408,7 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 }
 
 .cbNoticeButton:hover {
-	background-color: rgba(235, 235, 235, 0.2);
     background-color: #0e78ca;
-
 }
 
 .cbNotice {
@@ -293,6 +426,10 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 
 .cbVoteButton {
     font-size: 2em;
+}
+
+.cbVoteButton.cbCancelButton {
+    font-size: 1em;
 }
 
 .cbHelpContainer {
@@ -332,10 +469,136 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 
 .cbLine {
     border: 0;
-    border-top: 1px solid var(--yt-spec-text-primary);
+    border-top: 1px solid var(--cb-main-text-color);
 
     width: 80%;
     margin: auto;
+}
+
+.cbChecklistNotce {
+    animation: fadeIn 0.2s ease-out;
+}
+
+.cbChecklistBox {
+    padding: 10px;
+    display: flex;
+    align-items: center;
+
+    transition: opacity 1s;
+}
+
+/* Based on https://codepen.io/avstorm/pen/LYEobqZ */
+.cbChecklistBox input[type="checkbox"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    margin: 0;
+}
+.cbChecklistBox input[type="checkbox"]:focus {
+    outline: 0;
+}
+.cbChecklistBox input {
+    top: 0;
+    left: 0;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #bfbfc0;
+    border-radius: 50%;
+    transition: all 0.2s ease, visibility 0s;
+}
+.cbChecklistBox.cbSquare input {
+    border-radius: 3px;
+}
+.cbChecklistBox.cbNoAnim input:checked {
+    background: var(--cb-forground-button-color);
+}
+.cbChecklistBox:hover input {
+    border-color: #b0b0b1;
+}
+.cbChecklistBox label {
+    width: 24px;
+    height: 24px;
+    background: none;
+    border-radius: 50%;
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    filter: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" version="1.1"><defs><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -7" result="goo"/><feBlend in="SourceGraphic" in2="goo"/></filter></defs></svg>#goo');
+
+    transform: trasnlate3d(0, 0, 0);
+    pointer-events: none;
+}
+.cbChecklistBox svg {
+    position: absolute;
+    top: 5px;
+    left: 4px;
+    z-index: 1;
+    pointer-events: none;
+}
+.cbChecklistBox svg path {
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 19;
+    stroke-dashoffset: 19;
+    transition: all 0.4s ease, visibility 0s;
+}
+.cbChecklistBox:not(.cbNoAnim) input:checked + label {
+    animation: splash 0.6s ease forwards;
+}
+.cbChecklistBox input:checked + label + svg path {
+    stroke-dashoffset: 0;
+}
+.cbChecklistCheckboxParent {
+    position: relative;
+}
+@keyframes splash {
+    0% {
+        transform: scale(1.1);
+    }
+    40% {
+        transform: scale(1);
+        background: var(--cb-forground-button-color);
+        box-shadow: 0 -18px 0 -8px var(--cb-forground-button-color), 16px -8px 0 -8px var(--cb-forground-button-color), 16px 8px 0 -8px var(--cb-forground-button-color), 0 18px 0 -8px var(--cb-forground-button-color), -16px 8px 0 -8px var(--cb-forground-button-color), -16px -8px 0 -8px var(--cb-forground-button-color);
+    }
+    100% {
+        background: var(--cb-forground-button-color);
+        box-shadow: 0 -32px 0 -10px transparent, 28px -16px 0 -10px transparent, 28px 16px 0 -10px transparent, 0 32px 0 -10px transparent, -28px 16px 0 -10px transparent, -28px -16px 0 -10px transparent;
+    }
+}
+
+.cbCheckboxHide {
+    opacity: 0;
+}
+
+.cbChecklistTextBox {
+    padding-left: 20px;
+}
+
+.cbChecklistBoxTitle {
+    font-size: 14px;
+}
+
+.cbChecklistBoxSubtitle {
+    font-size: 11px;
+    padding-top: 5px;
+}
+
+.cbCheckAllMessage {
+    text-align: center;
+}
+
+.cbSubmissionChecklist .cbVoteButtonContainer {
+    margin-bottom: 5px;
+}
+
+@keyframes fadeIn {
+	from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .cbShowOriginal {
@@ -343,6 +606,7 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     opacity: 1;
     transition: opacity 0.2s;
     margin-right: 0;
+    margin-left: 5px;
     z-index: 1;
 }
 
@@ -359,7 +623,7 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     filter: grayscale(1);
 }
 
-.cbShowOriginal img.cbAutoFormat:not(.cbOriginalShown) {
+.cbShowOriginal img.cbAutoFormat:not(.cbOriginalShown), .cbShowOriginal img.cbCasualTitle:not(.cbOriginalShown) {
     filter: saturate(0.5);
 }
 
@@ -372,24 +636,88 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
 }
 
 /* General case, endcards */
-*:hover > *:not(.ytp-ce-element) > * > .cbShowOriginal:not(.cbMobile),
+*:hover > *:not(.ytp-ce-element, .ytp-autonav-suggestion-card) > * > .cbShowOriginal:not(.cbMobile),
         .ytp-ce-element:hover > * > .cbShowOriginal:not(.cbMobile),
+        .ytp-autonav-suggestion-card:hover > * > .cbShowOriginal:not(.cbMobile),
         .cbShowOriginal.cbDontHide, .cbShowOriginal.cbMobileDontHide {
     display: inline !important;
 }
 
-.cbMobileButton.cbSubmitButton {
+.cbMobileButton.cbTitleButton {
     margin-right: 0;
 }
 
-.cbSubmitButton svg {
-    fill: var(--yt-spec-text-primary);
+.cbTitleButton svg {
+    fill: var(--cb-main-text-color);
     display: block;
 }
 
-.cbShowOriginal img.cbShowOriginalImage, .cbSubmitButton svg {
+.cbShowOriginal img.cbShowOriginalImage, .cbTitleButton svg {
     /* Max height also set in js  */
     height: 20px;
+}
+
+.cbCasualVoteButton {
+    margin-right: 0;
+}
+
+.cbCasualVoteTitle {
+    font-size: 22px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.cbCasualVoteTitleLogo {
+    height: 25px;
+    padding: 5px;
+}
+
+.cbCasualVoteOriginalTitle {
+    font-size: 18px;
+    text-align: center;
+    margin: 5px;
+}
+
+.cbCasualYesOrNo {
+    display: flex;
+    justify-content: space-around;
+}
+
+.cbCasualVoteLogoContainer {
+    display: flex;
+    justify-content: center;
+}
+
+.cbCasualVoteLogoContainer img {
+    width: 50%;
+}
+
+.cbCasualVoteDescription {
+    font-size: 14px;
+    padding-left: 15px;
+    padding-right: 15px;
+}
+
+.cbCasualVoteDescription > div {
+    padding: 5px;
+}
+
+.cbCasualVoteDescription a {
+    color: inherit;
+}
+
+.casualOnboarding .cbVoteButton {
+    font-size: 18px;
+}
+
+.casualVoteMenuInner .cbNoticeButton:hover {
+    background-color: #22893e;
+}
+
+.casualOnboarding .cbCasualVoteTitle {
+    padding-top: 10px;
 }
 
 /* For autoplay */
@@ -403,6 +731,12 @@ ytd-compact-playlist-renderer .ytd-compact-playlist-renderer #video-title:not(.c
     align-content: center;
 }
 
+/* For notifications */
+ytd-comment-video-thumbnail-header-renderer .cbShowOriginal {
+    margin-left: 0;
+    margin-right: 16px;
+}
+
 /* For playlist titles to be properly spaced out with show original button */
 ytd-playlist-panel-video-renderer #video-title {
     width: 100%;
@@ -412,6 +746,12 @@ ytd-playlist-panel-video-renderer #video-title {
 ytd-compact-radio-renderer ytd-badge-supported-renderer, ytd-grid-movie-renderer ytd-badge-supported-renderer {
     position: absolute;
     right: 0;
+}
+
+/* Fixes channel trailer titles */
+ytd-channel-video-player-renderer #title > a {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Tooltip */
@@ -428,6 +768,10 @@ ytd-compact-radio-renderer ytd-badge-supported-renderer, ytd-grid-movie-renderer
 	color: white;
 	font-size: 12px;
 	z-index: 10000;
+}
+
+.sponsorBlockTooltip.cbOnboarding {
+    max-width: 315px;
 }
 
 .sponsorBlockTooltip a {
@@ -520,8 +864,47 @@ ytd-compact-radio-renderer ytd-badge-supported-renderer, ytd-grid-movie-renderer
     background-color: transparent !important;
 }
 
+.cbTitle24 {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    max-height: var(--cb-max-height) !important;
+}
+
 /* These now have a "mix" image in the background, so need a background */
-.thumbnailNoBackground ytd-playlist-video-thumbnail-renderer {
+ytd-playlist-video-thumbnail-renderer,
+ytd-playlist-video-renderer a#thumbnail,
+ytd-playlist-video-renderer .yt-thumbnail-view-model__image
+ytd-compact-radio-renderer a#thumbnail,
+ytd-compact-radio-renderer .yt-thumbnail-view-model__image,
+yt-collections-stack yt-thumbnail-view-model {
     background-color: black;
+}
+ytd-playlist-video-thumbnail-renderer {
     border-radius: var(--yt-img-border-radius, none);
+}
+
+/* Making the duration of videos on mobile YouTube appear */
+.video-thumbnail-overlay-bottom-left-right-group, .videoThumbnailGroupOverlayBottomLeftRightGroup {
+    z-index: 1;
+}
+
+/* Make hover preview work for shorts on mobile */
+.video-preview-shim #player {
+    z-index: 1;
+}
+
+/* Compatibility with Tube Achivist */
+#video-title.ytd-rich-grid-media.ta-title-container {
+    display: flex;
+}
+
+/* Compatibility with Mr. Beastify */
+img[src*="/images/"][style*="z-index: 0;"] {
+    z-index: 1 !important;
+}
+
+@keyframes rotate {
+	from { transform: rotate(0deg); }
+	  to { transform: rotate(360deg); }
 }
